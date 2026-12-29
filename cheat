@@ -2,6 +2,14 @@
 -- La clé est vérifiée localement. Ce verrou est une barrière d'interface,
 -- pas une protection sécurisée contre l'inspection ou la modification du script.
 
+-- Nettoyer un ancien menu avant d'afficher l'écran de clé.
+local GatePlayers = game:GetService("Players")
+local GatePlayerGui = GatePlayers.LocalPlayer:WaitForChild("PlayerGui")
+local PreviousNovaMenu = GatePlayerGui:FindFirstChild("ESPControl")
+if PreviousNovaMenu then
+    PreviousNovaMenu:Destroy()
+end
+
 local function StartNova()
 -- ESP CONTROL - Interface refaite
 -- Script client Roblox (LocalScript)
