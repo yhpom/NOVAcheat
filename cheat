@@ -1,15 +1,14 @@
--- NOVA KEY SYSTEM
+Button.MouseButton1Click:Connect(function()
+    if Input.Text == CorrectKey then
+        KeyGui:Destroy()
 
-local Players = game:GetService("Players")
-local Player = Players.LocalPlayer
-local PlayerGui = Player:WaitForChild("PlayerGui")
-
-local CorrectKey = "naginotbased"
-
-local KeyGui = Instance.new("ScreenGui")
-KeyGui.Name = "NovaKeySystem"
-KeyGui.ResetOnSpawn = false
-KeyGui.Parent = PlayerGui
+        -- Lancement du menu NOVA
+        CreateNovaMenu()
+    else
+        Input.Text = ""
+        Input.PlaceholderText = "Invalid Key!"
+    end
+end)
 
 local Frame = Instance.new("Frame")
 Frame.Size = UDim2.fromOffset(320, 190)
