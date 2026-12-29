@@ -1,67 +1,8 @@
-Button.MouseButton1Click:Connect(function()
-    if Input.Text == CorrectKey then
-        KeyGui:Destroy()
+-- NOVA KEY GATE
+-- La clé est vérifiée localement. Ce verrou est une barrière d'interface,
+-- pas une protection sécurisée contre l'inspection ou la modification du script.
 
-        -- Lancement du menu NOVA
-        CreateNovaMenu()
-    else
-        Input.Text = ""
-        Input.PlaceholderText = "Invalid Key!"
-    end
-end)
-
-local Frame = Instance.new("Frame")
-Frame.Size = UDim2.fromOffset(320, 190)
-Frame.Position = UDim2.new(0.5, -160, 0.5, -95)
-Frame.BackgroundColor3 = Color3.fromRGB(15, 18, 30)
-Frame.Parent = KeyGui
-
-Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 14)
-
-local Title = Instance.new("TextLabel")
-Title.Size = UDim2.new(1, 0, 0, 50)
-Title.BackgroundTransparency = 1
-Title.Text = "NOVA | KEY SYSTEM"
-Title.TextColor3 = Color3.new(1, 1, 1)
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 18
-Title.Parent = Frame
-
-local Input = Instance.new("TextBox")
-Input.Size = UDim2.new(1, -40, 0, 40)
-Input.Position = UDim2.fromOffset(20, 65)
-Input.PlaceholderText = "Enter your key..."
-Input.Text = ""
-Input.TextColor3 = Color3.new(1, 1, 1)
-Input.BackgroundColor3 = Color3.fromRGB(40, 44, 65)
-Input.Font = Enum.Font.Gotham
-Input.TextSize = 14
-Input.Parent = Frame
-
-Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 8)
-
-local Button = Instance.new("TextButton")
-Button.Size = UDim2.new(1, -40, 0, 38)
-Button.Position = UDim2.fromOffset(20, 120)
-Button.Text = "VERIFY KEY"
-Button.TextColor3 = Color3.new(1, 1, 1)
-Button.BackgroundColor3 = Color3.fromRGB(105, 70, 205)
-Button.Font = Enum.Font.GothamBold
-Button.TextSize = 13
-Button.Parent = Frame
-
-Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 8)
-
-Button.MouseButton1Click:Connect(function()
-    if Input.Text == CorrectKey then
-        KeyGui:Destroy()
-        print("NOVA: Access granted")
-    else
-        Input.Text = ""
-        Input.PlaceholderText = "Invalid Key!"
-    end
-end)
-
+local function StartNova()
 -- ESP CONTROL - Interface refaite
 -- Script client Roblox (LocalScript)
 
@@ -791,5 +732,134 @@ end)
 UIS.InputBegan:Connect(function(input, processed)
     if not processed and input.KeyCode == Enum.KeyCode.Insert then
         Main.Visible = not Main.Visible
+    end
+end)
+
+
+end -- StartNova
+
+-- Afficher uniquement l'écran de clé au lancement.
+local Players = game:GetService("Players")
+local PlayerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local oldKeyGui = PlayerGui:FindFirstChild("NovaKeySystem")
+if oldKeyGui then
+    oldKeyGui:Destroy()
+end
+
+local KeyGui = Instance.new("ScreenGui")
+KeyGui.Name = "NovaKeySystem"
+KeyGui.ResetOnSpawn = false
+KeyGui.DisplayOrder = 1000
+KeyGui.Parent = PlayerGui
+
+local Frame = Instance.new("Frame")
+Frame.Name = "KeyFrame"
+Frame.Size = UDim2.fromOffset(340, 205)
+Frame.Position = UDim2.new(0.5, -170, 0.5, -102)
+Frame.BackgroundColor3 = Color3.fromRGB(15, 18, 30)
+Frame.BorderSizePixel = 0
+Frame.Parent = KeyGui
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 16)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(105, 85, 190)
+Stroke.Thickness = 1.5
+Stroke.Transparency = 0.15
+Stroke.Parent = Frame
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 55)
+Header.BackgroundColor3 = Color3.fromRGB(105, 70, 205)
+Header.BorderSizePixel = 0
+Header.Parent = Frame
+Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 16)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -24, 1, 0)
+Title.Position = UDim2.fromOffset(12, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "NOVA  |  KEY SYSTEM"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.Parent = Header
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(1, -30, 0, 25)
+Subtitle.Position = UDim2.fromOffset(15, 65)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "Enter your access key to continue"
+Subtitle.TextColor3 = Color3.fromRGB(205, 205, 225)
+Subtitle.Font = Enum.Font.Gotham
+Subtitle.TextSize = 12
+Subtitle.Parent = Frame
+
+local Input = Instance.new("TextBox")
+Input.Size = UDim2.new(1, -40, 0, 40)
+Input.Position = UDim2.fromOffset(20, 98)
+Input.BackgroundColor3 = Color3.fromRGB(40, 44, 65)
+Input.BorderSizePixel = 0
+Input.PlaceholderText = "Enter key..."
+Input.PlaceholderColor3 = Color3.fromRGB(155, 155, 175)
+Input.Text = ""
+Input.TextColor3 = Color3.new(1, 1, 1)
+Input.Font = Enum.Font.Gotham
+Input.TextSize = 14
+Input.ClearTextOnFocus = false
+Input.Parent = Frame
+Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 8)
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -40, 0, 18)
+Status.Position = UDim2.fromOffset(20, 141)
+Status.BackgroundTransparency = 1
+Status.Text = ""
+Status.TextColor3 = Color3.fromRGB(255, 105, 105)
+Status.Font = Enum.Font.Gotham
+Status.TextSize = 11
+Status.Parent = Frame
+
+local Verify = Instance.new("TextButton")
+Verify.Size = UDim2.new(1, -40, 0, 36)
+Verify.Position = UDim2.fromOffset(20, 160)
+Verify.BackgroundColor3 = Color3.fromRGB(105, 70, 205)
+Verify.BorderSizePixel = 0
+Verify.Text = "VERIFY KEY"
+Verify.TextColor3 = Color3.new(1, 1, 1)
+Verify.Font = Enum.Font.GothamBold
+Verify.TextSize = 13
+Verify.Parent = Frame
+Instance.new("UICorner", Verify).CornerRadius = UDim.new(0, 8)
+
+local CorrectKey = "naginotbased"
+local unlocked = false
+
+local function VerifyKey()
+    if unlocked then
+        return
+    end
+
+    if Input.Text == CorrectKey then
+        unlocked = true
+        Verify.Text = "ACCESS GRANTED"
+        Status.TextColor3 = Color3.fromRGB(120, 230, 160)
+        Status.Text = "Welcome to NOVA"
+
+        task.wait(0.25)
+        KeyGui:Destroy()
+        StartNova()
+    else
+        Status.TextColor3 = Color3.fromRGB(255, 105, 105)
+        Status.Text = "Invalid key. Try again."
+        Input.Text = ""
+        Input:CaptureFocus()
+    end
+end
+
+Verify.Activated:Connect(VerifyKey)
+Input.FocusLost:Connect(function(enterPressed)
+    if enterPressed then
+        VerifyKey()
     end
 end)
