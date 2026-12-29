@@ -1,3 +1,68 @@
+-- NOVA KEY SYSTEM
+
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local CorrectKey = "naginotbased"
+
+local KeyGui = Instance.new("ScreenGui")
+KeyGui.Name = "NovaKeySystem"
+KeyGui.ResetOnSpawn = false
+KeyGui.Parent = PlayerGui
+
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.fromOffset(320, 190)
+Frame.Position = UDim2.new(0.5, -160, 0.5, -95)
+Frame.BackgroundColor3 = Color3.fromRGB(15, 18, 30)
+Frame.Parent = KeyGui
+
+Instance.new("UICorner", Frame).CornerRadius = UDim.new(0, 14)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 50)
+Title.BackgroundTransparency = 1
+Title.Text = "NOVA | KEY SYSTEM"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.Parent = Frame
+
+local Input = Instance.new("TextBox")
+Input.Size = UDim2.new(1, -40, 0, 40)
+Input.Position = UDim2.fromOffset(20, 65)
+Input.PlaceholderText = "Enter your key..."
+Input.Text = ""
+Input.TextColor3 = Color3.new(1, 1, 1)
+Input.BackgroundColor3 = Color3.fromRGB(40, 44, 65)
+Input.Font = Enum.Font.Gotham
+Input.TextSize = 14
+Input.Parent = Frame
+
+Instance.new("UICorner", Input).CornerRadius = UDim.new(0, 8)
+
+local Button = Instance.new("TextButton")
+Button.Size = UDim2.new(1, -40, 0, 38)
+Button.Position = UDim2.fromOffset(20, 120)
+Button.Text = "VERIFY KEY"
+Button.TextColor3 = Color3.new(1, 1, 1)
+Button.BackgroundColor3 = Color3.fromRGB(105, 70, 205)
+Button.Font = Enum.Font.GothamBold
+Button.TextSize = 13
+Button.Parent = Frame
+
+Instance.new("UICorner", Button).CornerRadius = UDim.new(0, 8)
+
+Button.MouseButton1Click:Connect(function()
+    if Input.Text == CorrectKey then
+        KeyGui:Destroy()
+        print("NOVA: Access granted")
+    else
+        Input.Text = ""
+        Input.PlaceholderText = "Invalid Key!"
+    end
+end)
+
 -- ESP CONTROL - Interface refaite
 -- Script client Roblox (LocalScript)
 
