@@ -1,0 +1,731 @@
+-- ESP CONTROL - Interface refaite
+-- Script client Roblox (LocalScript)
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+-- Nettoyage d'une ancienne version
+local oldGui = PlayerGui:FindFirstChild("ESPControl")
+if oldGui then oldGui:Destroy() end
+
+-- Paramètres
+local ESPEnabled = true
+local MaxDistance = 1000
+local SpeedEnabled, SpeedValue = false, 16
+local JumpEnabled, JumpValue = false, 50
+local NormalSpeed, NormalJump = 16, 50
+local ESPObjects = {}
+local CharacterConnections = {}
+
+-- Aimlock (pour les tests dans ton propre jeu)
+local AimlockEnabled = false
+local AimlockActive = false
+local AimlockSmoothness = 8 -- 1 = rapide, 20 = très progressif
+local LockedTarget = nil
+
+-- Rotation continue du personnage (fonctionne aussi avec les contrôles tactiles)
+local SpinEnabled = false
+local SpinSpeed = 180 -- degrés par seconde
+local TeleportOnCtrlClick = false
+local NoclipEnabled = false
+local NoclipOriginalCollisions = {}
+local FlyEnabled = false
+local FlySpeed = 60
+local FlyVelocity = nil
+local FlyGyro = nil
+local FlyAttachment = nil
+local SpinAngle = 0
+local PreviousAutoRotate = nil
+
+-- Interface
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "ESPControl"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.fromOffset(390, 540)
+Main.Position = UDim2.new(0.5, -195, 0.5, -270)
+Main.BackgroundColor3 = Color3.fromRGB(15, 18, 30)
+Main.BorderSizePixel = 0
+Main.ClipsDescendants = true
+Main.Parent = Gui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 16)
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(105, 85, 190)
+MainStroke.Thickness = 1.5
+MainStroke.Transparency = 0.15
+MainStroke.Parent = Main
+local MainGradient = Instance.new("UIGradient")
+MainGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(23, 27, 45)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 25))
+})
+MainGradient.Rotation = 90
+MainGradient.Parent = Main
+
+local Header = Instance.new("Frame")
+Header.Size = UDim2.new(1, 0, 0, 54)
+Header.BackgroundColor3 = Color3.fromRGB(105, 70, 205)
+Header.BorderSizePixel = 0
+Header.Parent = Main
+Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 16)
+local HeaderGradient = Instance.new("UIGradient")
+HeaderGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(125, 82, 235)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(65, 75, 190))
+})
+HeaderGradient.Rotation = 0
+HeaderGradient.Parent = Header
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -20, 1, 0)
+Title.Position = UDim2.fromOffset(15, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "NOVA  |  CONTROL CENTER"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 17
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = Header
+
+local Subtitle = Instance.new("TextLabel")
+Subtitle.Size = UDim2.new(1, -20, 0, 16)
+Subtitle.Position = UDim2.fromOffset(15, 31)
+Subtitle.BackgroundTransparency = 1
+Subtitle.Text = "PLAYER TOOLS  •  CLIENT INTERFACE"
+Subtitle.TextColor3 = Color3.fromRGB(220, 210, 255)
+Subtitle.Font = Enum.Font.GothamMedium
+Subtitle.TextSize = 9
+Subtitle.TextXAlignment = Enum.TextXAlignment.Left
+Subtitle.Parent = Header
+
+-- Déplacement du menu
+local dragging, dragStart, startPosition = false, nil, nil
+Header.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = Main.Position
+    end
+end)
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        Main.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+    end
+end)
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
+
+-- Zone défilante : les contrôles ne sortent plus du menu
+local Content = Instance.new("ScrollingFrame")
+Content.Name = "Content"
+Content.Position = UDim2.fromOffset(0, 66)
+Content.Size = UDim2.new(1, 0, 1, -74)
+Content.BackgroundTransparency = 1
+Content.BorderSizePixel = 0
+Content.ScrollBarThickness = 4
+Content.ScrollBarImageColor3 = Color3.fromRGB(155, 100, 255)
+Content.CanvasSize = UDim2.fromOffset(0, 0)
+Content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+Content.ScrollingDirection = Enum.ScrollingDirection.Y
+Content.Parent = Main
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 8)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = Content
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0, 8)
+Padding.PaddingBottom = UDim.new(0, 12)
+Padding.PaddingLeft = UDim.new(0, 14)
+Padding.PaddingRight = UDim.new(0, 14)
+Padding.Parent = Content
+
+local order = 0
+local function nextOrder()
+    order += 1
+    return order
+end
+
+local function MakeSection(text)
+    local label = Instance.new("TextLabel")
+    label.LayoutOrder = nextOrder()
+    label.Size = UDim2.new(1, 0, 0, 30)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = Color3.fromRGB(165, 145, 255)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = Content
+    return label
+end
+
+local function MakeButton(text, callback)
+    local button = Instance.new("TextButton")
+    button.LayoutOrder = nextOrder()
+    button.Size = UDim2.new(1, 0, 0, 42)
+    button.BackgroundColor3 = Color3.fromRGB(43, 48, 75)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.Text = text
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 13
+    button.AutoButtonColor = true
+    button.Parent = Content
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 10)
+    local buttonStroke = Instance.new("UIStroke")
+    buttonStroke.Color = Color3.fromRGB(105, 95, 165)
+    buttonStroke.Transparency = 0.65
+    buttonStroke.Thickness = 1
+    buttonStroke.Parent = button
+    local buttonGradient = Instance.new("UIGradient")
+    buttonGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(58, 62, 96)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(37, 41, 65))
+    })
+    buttonGradient.Rotation = 90
+    buttonGradient.Parent = button
+    button.MouseButton1Click:Connect(callback)
+    return button
+end
+
+local function MakeSlider(labelText, minValue, maxValue, initialValue, callback)
+    local holder = Instance.new("Frame")
+    holder.LayoutOrder = nextOrder()
+    holder.Size = UDim2.new(1, 0, 0, 55)
+    holder.BackgroundTransparency = 1
+    holder.Parent = Content
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, 0, 0, 22)
+    label.BackgroundTransparency = 1
+    label.TextColor3 = Color3.fromRGB(225, 225, 240)
+    label.Font = Enum.Font.Gotham
+    label.TextSize = 12
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = holder
+
+    local bar = Instance.new("TextButton")
+    bar.Size = UDim2.new(1, 0, 0, 8)
+    bar.Position = UDim2.fromOffset(0, 34)
+    bar.BackgroundColor3 = Color3.fromRGB(43, 47, 68)
+    bar.BorderSizePixel = 0
+    bar.Text = ""
+    bar.AutoButtonColor = false
+    bar.Parent = holder
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+
+    local fill = Instance.new("Frame")
+    fill.BackgroundColor3 = Color3.fromRGB(145, 105, 255)
+    fill.BorderSizePixel = 0
+    fill.Size = UDim2.new(0, 0, 1, 0)
+    fill.Parent = bar
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.fromOffset(14, 14)
+    knob.AnchorPoint = Vector2.new(0.5, 0.5)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    knob.BorderSizePixel = 0
+    knob.Parent = bar
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+    local value = initialValue
+    local active = false
+    local function setFromX(x)
+        local width = math.max(bar.AbsoluteSize.X, 1)
+        local percent = math.clamp((x - bar.AbsolutePosition.X) / width, 0, 1)
+        value = math.floor(minValue + (maxValue - minValue) * percent + 0.5)
+        fill.Size = UDim2.new(percent, 0, 1, 0)
+        knob.Position = UDim2.new(percent, 0, 0.5, 0)
+        label.Text = labelText .. " : " .. tostring(value)
+        callback(value)
+    end
+    local function refresh()
+        local percent = (value - minValue) / (maxValue - minValue)
+        fill.Size = UDim2.new(percent, 0, 1, 0)
+        knob.Position = UDim2.new(percent, 0, 0.5, 0)
+        label.Text = labelText .. " : " .. tostring(value)
+    end
+    bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            active = true
+            setFromX(input.Position.X)
+        end
+    end)
+    UIS.InputChanged:Connect(function(input)
+        if active and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            setFromX(input.Position.X)
+        end
+    end)
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            active = false
+        end
+    end)
+    refresh()
+    return function(newValue)
+        value = math.clamp(newValue, minValue, maxValue)
+        refresh()
+        callback(value)
+    end
+end
+
+-- ESP
+local function RemoveESP(target)
+    local objects = ESPObjects[target]
+    if objects then
+        for _, object in ipairs(objects) do
+            if object and object.Parent then object:Destroy() end
+        end
+        ESPObjects[target] = nil
+    end
+end
+
+local function CreateESP(target)
+    if target == Player then return end
+    RemoveESP(target)
+
+    local function setupCharacter(character)
+        if not ESPEnabled or target.Parent ~= Players then return end
+        local head = character:WaitForChild("Head", 5)
+        if not head or not character.Parent then return end
+
+        local highlight = Instance.new("Highlight")
+        highlight.Name = "PlayerESP"
+        highlight.FillColor = Color3.fromRGB(145, 75, 255)
+        highlight.OutlineColor = Color3.fromRGB(220, 190, 255)
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.Parent = character
+
+        local billboard = Instance.new("BillboardGui")
+        billboard.Name = "ESPInfo"
+        billboard.Size = UDim2.fromOffset(180, 35)
+        billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+        billboard.AlwaysOnTop = true
+        billboard.Adornee = head
+        billboard.Parent = head
+
+        local text = Instance.new("TextLabel")
+        text.Size = UDim2.new(1, 0, 1, 0)
+        text.BackgroundTransparency = 1
+        text.TextColor3 = Color3.new(1, 1, 1)
+        text.TextStrokeTransparency = 0.2
+        text.Font = Enum.Font.GothamBold
+        text.TextSize = 13
+        text.Parent = billboard
+
+        ESPObjects[target] = {highlight, billboard, text}
+    end
+
+    if target.Character then task.spawn(setupCharacter, target.Character) end
+    if CharacterConnections[target] then CharacterConnections[target]:Disconnect() end
+    CharacterConnections[target] = target.CharacterAdded:Connect(function(character)
+        task.wait(0.4)
+        setupCharacter(character)
+    end)
+end
+
+local function RefreshESP()
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= Player then
+            if ESPEnabled then
+                if not ESPObjects[target] and target.Character then CreateESP(target) end
+            else
+                RemoveESP(target)
+            end
+        end
+    end
+end
+
+Players.PlayerAdded:Connect(CreateESP)
+Players.PlayerRemoving:Connect(function(target)
+    RemoveESP(target)
+    if CharacterConnections[target] then
+        CharacterConnections[target]:Disconnect()
+        CharacterConnections[target] = nil
+    end
+end)
+for _, target in ipairs(Players:GetPlayers()) do CreateESP(target) end
+
+-- Contrôles
+MakeSection("ESP SETTINGS")
+local ESPButton
+ESPButton = MakeButton("ESP : ON", function()
+    ESPEnabled = not ESPEnabled
+    ESPButton.Text = ESPEnabled and "ESP : ON" or "ESP : OFF"
+    RefreshESP()
+end)
+MakeSlider("Distance", 50, 3000, MaxDistance, function(value)
+    MaxDistance = value
+end)
+
+MakeSection("SPEED SETTINGS")
+local SpeedButton
+SpeedButton = MakeButton("Speed : OFF", function()
+    SpeedEnabled = not SpeedEnabled
+    SpeedButton.Text = SpeedEnabled and "Speed : ON" or "Speed : OFF"
+end)
+MakeSlider("Speed", 16, 100, SpeedValue, function(value)
+    SpeedValue = value
+end)
+
+MakeSection("JUMP SETTINGS")
+local JumpButton
+JumpButton = MakeButton("Jump Power : OFF", function()
+    JumpEnabled = not JumpEnabled
+    JumpButton.Text = JumpEnabled and "Jump Power : ON" or "Jump Power : OFF"
+end)
+MakeSlider("Jump Power", 50, 150, JumpValue, function(value)
+    JumpValue = value
+end)
+
+MakeSection("AIMLOCK SETTINGS")
+local AimlockButton
+AimlockButton = MakeButton("Aimlock : OFF (clic droit pour activer)", function()
+    AimlockEnabled = not AimlockEnabled
+    if not AimlockEnabled then
+        AimlockActive = false
+        LockedTarget = nil
+    end
+    AimlockButton.Text = AimlockEnabled and "Aimlock : ON (clic droit)" or "Aimlock : OFF (clic droit pour activer)"
+end)
+MakeSlider("Smoothness", 1, 20, AimlockSmoothness, function(value)
+    AimlockSmoothness = value
+end)
+
+MakeSection("SPIN SETTINGS")
+local SpinButton
+SpinButton = MakeButton("Spin : OFF", function()
+    SpinEnabled = not SpinEnabled
+    SpinButton.Text = SpinEnabled and "Spin : ON" or "Spin : OFF"
+
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        if SpinEnabled then
+            PreviousAutoRotate = humanoid.AutoRotate
+            humanoid.AutoRotate = false
+        else
+            if PreviousAutoRotate == nil then
+                humanoid.AutoRotate = true
+            else
+                humanoid.AutoRotate = PreviousAutoRotate
+            end
+            PreviousAutoRotate = nil
+        end
+    end
+end)
+MakeSlider("Spin speed (degrees/sec)", 30, 3600, SpinSpeed, function(value)
+    SpinSpeed = value
+end)
+
+MakeSection("TELEPORT SETTINGS")
+local TeleportButton
+TeleportButton = MakeButton("Ctrl + clic gauche : OFF", function()
+    TeleportOnCtrlClick = not TeleportOnCtrlClick
+    TeleportButton.Text = TeleportOnCtrlClick and "Ctrl + clic gauche : ON" or "Ctrl + clic gauche : OFF"
+end)
+
+MakeSection("NOCLIP SETTINGS")
+local NoclipButton
+NoclipButton = MakeButton("Noclip : OFF", function()
+    NoclipEnabled = not NoclipEnabled
+    NoclipButton.Text = NoclipEnabled and "Noclip : ON" or "Noclip : OFF"
+    if not NoclipEnabled then
+        for part, originalCanCollide in pairs(NoclipOriginalCollisions) do
+            if part and part.Parent then
+                part.CanCollide = originalCanCollide
+            end
+        end
+        table.clear(NoclipOriginalCollisions)
+    end
+end)
+
+MakeSection("FLIGHT SETTINGS")
+local FlyButton
+FlyButton = MakeButton("Fly : OFF  [E]", function()
+    FlyEnabled = not FlyEnabled
+    FlyButton.Text = FlyEnabled and "Fly : ON  [E]" or "Fly : OFF  [E]"
+
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+
+    if FlyEnabled and root and humanoid then
+        FlyAttachment = Instance.new("Attachment")
+        FlyAttachment.Name = "NovaFlyAttachment"
+        FlyAttachment.Parent = root
+
+        FlyVelocity = Instance.new("LinearVelocity")
+        FlyVelocity.Name = "NovaFlyVelocity"
+        FlyVelocity.Attachment0 = FlyAttachment
+        FlyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+        FlyVelocity.MaxForce = math.huge
+        FlyVelocity.VectorVelocity = Vector3.zero
+        FlyVelocity.Parent = root
+
+        FlyGyro = Instance.new("AlignOrientation")
+        FlyGyro.Name = "NovaFlyOrientation"
+        FlyGyro.Attachment0 = FlyAttachment
+        FlyGyro.Mode = Enum.OrientationAlignmentMode.OneAttachment
+        FlyGyro.MaxTorque = math.huge
+        FlyGyro.Responsiveness = 20
+        FlyGyro.Parent = root
+
+        humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+    else
+        if FlyVelocity then FlyVelocity:Destroy() FlyVelocity = nil end
+        if FlyGyro then FlyGyro:Destroy() FlyGyro = nil end
+        if FlyAttachment then FlyAttachment:Destroy() FlyAttachment = nil end
+        if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end
+    end
+end)
+MakeSlider("Fly speed", 20, 180, FlySpeed, function(value)
+    FlySpeed = value
+end)
+
+-- Sélection de la cible la plus proche du centre de l'écran
+local function GetClosestPlayerToCenter()
+    local camera = workspace.CurrentCamera
+    if not camera then return nil end
+
+    local viewport = camera.ViewportSize
+    local screenCenter = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+    local closestPlayer = nil
+    local shortestDistance = math.huge
+
+    for _, target in ipairs(Players:GetPlayers()) do
+        if target ~= Player and target.Character then
+            local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+            local head = target.Character:FindFirstChild("Head")
+            if humanoid and humanoid.Health > 0 and head then
+                local screenPosition, onScreen = camera:WorldToViewportPoint(head.Position)
+                if onScreen and screenPosition.Z > 0 then
+                    local distance = (Vector2.new(screenPosition.X, screenPosition.Y) - screenCenter).Magnitude
+                    if distance < shortestDistance then
+                        shortestDistance = distance
+                        closestPlayer = target
+                    end
+                end
+            end
+        end
+    end
+    return closestPlayer
+end
+
+-- Clic droit maintenu : acquisition puis suivi progressif de la cible
+UIS.InputBegan:Connect(function(input, processed)
+    if input.KeyCode == Enum.KeyCode.E and not processed then
+        FlyEnabled = not FlyEnabled
+        if FlyButton then
+            FlyButton.Text = FlyEnabled and "Fly : ON  [E]" or "Fly : OFF  [E]"
+        end
+
+        local character = Player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if FlyEnabled and root and humanoid then
+            if FlyVelocity then FlyVelocity:Destroy() end
+            if FlyGyro then FlyGyro:Destroy() end
+            if FlyAttachment then FlyAttachment:Destroy() end
+
+            FlyAttachment = Instance.new("Attachment")
+            FlyAttachment.Name = "NovaFlyAttachment"
+            FlyAttachment.Parent = root
+            FlyVelocity = Instance.new("LinearVelocity")
+            FlyVelocity.Name = "NovaFlyVelocity"
+            FlyVelocity.Attachment0 = FlyAttachment
+            FlyVelocity.RelativeTo = Enum.ActuatorRelativeTo.World
+            FlyVelocity.MaxForce = math.huge
+            FlyVelocity.VectorVelocity = Vector3.zero
+            FlyVelocity.Parent = root
+            FlyGyro = Instance.new("AlignOrientation")
+            FlyGyro.Name = "NovaFlyOrientation"
+            FlyGyro.Attachment0 = FlyAttachment
+            FlyGyro.Mode = Enum.OrientationAlignmentMode.OneAttachment
+            FlyGyro.MaxTorque = math.huge
+            FlyGyro.Responsiveness = 20
+            FlyGyro.Parent = root
+            humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+        else
+            if FlyVelocity then FlyVelocity:Destroy() FlyVelocity = nil end
+            if FlyGyro then FlyGyro:Destroy() FlyGyro = nil end
+            if FlyAttachment then FlyAttachment:Destroy() FlyAttachment = nil end
+            if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end
+        end
+    end
+
+    if processed then return end
+
+    -- Téléportation de test dans ta propre expérience : Ctrl gauche + clic gauche.
+    if TeleportOnCtrlClick
+        and input.UserInputType == Enum.UserInputType.MouseButton1
+        and UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+        local character = Player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local mouse = Player:GetMouse()
+        if root and mouse and mouse.Hit then
+            local destination = mouse.Hit.Position + Vector3.new(0, 3, 0)
+            local rotation = root.CFrame.Rotation
+            root.CFrame = CFrame.new(destination) * rotation
+        end
+        return
+    end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton2 and AimlockEnabled then
+        LockedTarget = GetClosestPlayerToCenter()
+        AimlockActive = LockedTarget ~= nil
+    end
+end)
+
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton2 then
+        AimlockActive = false
+        LockedTarget = nil
+    end
+end)
+
+-- Application des paramètres de déplacement
+local function ApplyMovement()
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid then return end
+    humanoid.WalkSpeed = SpeedEnabled and SpeedValue or NormalSpeed
+    humanoid.UseJumpPower = true
+    humanoid.JumpPower = JumpEnabled and JumpValue or NormalJump
+end
+
+RunService.RenderStepped:Connect(function()
+    if not AimlockEnabled or not AimlockActive then return end
+
+    local camera = workspace.CurrentCamera
+    local character = LockedTarget and LockedTarget.Character
+    local head = character and character:FindFirstChild("Head")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+
+    if not camera or not head or not humanoid or humanoid.Health <= 0 then
+        AimlockActive = false
+        LockedTarget = nil
+        return
+    end
+
+    local cameraPosition = camera.CFrame.Position
+    local targetCFrame = CFrame.lookAt(cameraPosition, head.Position)
+    local alpha = 1 / math.max(AimlockSmoothness, 1)
+    camera.CFrame = camera.CFrame:Lerp(targetCFrame, alpha)
+end)
+
+RunService.Heartbeat:Connect(function(dt)
+    ApplyMovement()
+
+    -- Déplacement en vol : caméra pour la direction, WASD + espace/ctrl pour la hauteur.
+    if FlyEnabled then
+        local character = Player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local camera = workspace.CurrentCamera
+
+        if not root or not humanoid or not camera then
+            FlyEnabled = false
+            if FlyVelocity then FlyVelocity:Destroy() FlyVelocity = nil end
+            if FlyGyro then FlyGyro:Destroy() FlyGyro = nil end
+            if FlyAttachment then FlyAttachment:Destroy() FlyAttachment = nil end
+            if FlyButton then FlyButton.Text = "Fly : OFF  [E]" end
+        elseif FlyVelocity and FlyGyro then
+            local direction = Vector3.zero
+            local look = camera.CFrame.LookVector
+            local right = camera.CFrame.RightVector
+            if UIS:IsKeyDown(Enum.KeyCode.W) then direction += look end
+            if UIS:IsKeyDown(Enum.KeyCode.S) then direction -= look end
+            if UIS:IsKeyDown(Enum.KeyCode.D) then direction += right end
+            if UIS:IsKeyDown(Enum.KeyCode.A) then direction -= right end
+            if UIS:IsKeyDown(Enum.KeyCode.Space) then direction += Vector3.yAxis end
+            if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then direction -= Vector3.yAxis end
+
+            if direction.Magnitude > 0 then
+                direction = direction.Unit
+            end
+            FlyVelocity.VectorVelocity = direction * FlySpeed
+            FlyGyro.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+        end
+    end
+
+    -- Rotation indépendante des entrées clavier/souris : reste active sur mobile.
+    local character = Player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if SpinEnabled and humanoid and root and humanoid.Health > 0 then
+        if humanoid.AutoRotate then
+            PreviousAutoRotate = humanoid.AutoRotate
+            humanoid.AutoRotate = false
+        end
+        SpinAngle = (SpinAngle + math.rad(SpinSpeed) * dt) % (math.pi * 2)
+        local position = root.Position
+        root.CFrame = CFrame.new(position) * CFrame.Angles(0, SpinAngle, 0)
+    end
+    -- Noclip local : mémorise puis restaure l'état initial des collisions.
+    if NoclipEnabled then
+        local noclipCharacter = Player.Character
+        if noclipCharacter then
+            for _, part in ipairs(noclipCharacter:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    if NoclipOriginalCollisions[part] == nil then
+                        NoclipOriginalCollisions[part] = part.CanCollide
+                    end
+                    part.CanCollide = false
+                end
+            end
+        end
+    end
+
+    local myCharacter = Player.Character
+    local myRoot = myCharacter and myCharacter:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return end
+
+    for target, objects in pairs(ESPObjects) do
+        local character = target.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root and objects[1] and objects[2] and objects[3] then
+            local distance = (myRoot.Position - root.Position).Magnitude
+            local visible = ESPEnabled and distance <= MaxDistance
+            objects[1].Enabled = visible
+            objects[2].Enabled = visible
+            objects[3].Text = target.Name .. " | " .. math.floor(distance) .. "m"
+        end
+    end
+end)
+
+Player.CharacterAdded:Connect(function(character)
+    table.clear(NoclipOriginalCollisions)
+    if FlyVelocity then FlyVelocity:Destroy() FlyVelocity = nil end
+    if FlyGyro then FlyGyro:Destroy() FlyGyro = nil end
+    if FlyAttachment then FlyAttachment:Destroy() FlyAttachment = nil end
+    FlyEnabled = false
+    if FlyButton then FlyButton.Text = "Fly : OFF  [E]" end
+    task.wait(0.5)
+    ApplyMovement()
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+    if humanoid and SpinEnabled then
+        PreviousAutoRotate = humanoid.AutoRotate
+        humanoid.AutoRotate = false
+    end
+end)
+
+-- Insert pour afficher/masquer le menu
+UIS.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Enum.KeyCode.Insert then
+        Main.Visible = not Main.Visible
+    end
+end)
